@@ -73,7 +73,7 @@ Take all photos from straight above, at the same distance (same scale).
 
 ## How well it does
 
-On 20 generated pots (6, 8, 12 and 16 pieces, 5 pots each):
+On 26 generated pots (5 pots each of 6, 8, 12 and 16 pieces, plus 6 pots of 30 pieces):
 
 * 6 to 12 pieces: every piece placed correctly on all 15 pots, typically
   within about 2 pixels. Each pot takes 2 to 8 seconds.
