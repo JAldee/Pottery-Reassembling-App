@@ -27,7 +27,8 @@ from .matching import overlap_area
 
 def assemble(frags: list[Fragment2D], matches: list[PairMatch], contact_distance: float = 2.5,
              max_overlap_ratio: float = 0.015, candidates_per_step: int = 15,
-             settle_every: int = 4, repair_rounds: int = 2) -> Assembly:
+             settle_every: int = 4, repair_rounds: int = 2,
+             set_aside_doubtful: bool = True) -> Assembly:
     edges = matches + [m.reversed() for m in matches]
     unplaced = set(range(len(frags)))
     result = Assembly()
@@ -69,6 +70,11 @@ def assemble(frags: list[Fragment2D], matches: list[PairMatch], contact_distance
                 if not repair(frags, group, edges, contact_distance, max_overlap_ratio):
                     break
                 settle(frags, group, fixed=start)
+        if set_aside_doubtful and len(group) > 2:
+            for k in doubtful(frags, group, edges, start, contact_distance, max_overlap_ratio):
+                del group[k]
+                result.groups.append({k: np.eye(3)})
+                result.joins = [j for j in result.joins if k not in (j.a, j.b)]
         result.groups.append(group)
     result.groups.sort(key=len, reverse=True)
     return result
@@ -158,3 +164,42 @@ def repair(frags: list[Fragment2D], group: dict[int, np.ndarray], edges: list[Pa
             group[k] = best_pose
             moves += 1
     return moves
+
+
+def doubtful(frags: list[Fragment2D], group: dict[int, np.ndarray], edges: list[PairMatch],
+             fixed: int, contact_distance: float = 2.5, max_overlap_ratio: float = 0.015,
+             min_contact: float = 60.0, min_lead: float = 1.15) -> list[int]:
+    """Pieces whose place is a guess. Returns them so they can be set aside.
+
+    When some pieces of a pot are lost, a piece that bordered a lost one
+    may still find *some* spot where it seems to fit. Such a forced fit
+    usually touches only a short stretch of edge, or fits just as well in
+    another spot. A piece is kept only if it touches enough edge and its
+    spot is clearly better than any other spot it could take.
+    """
+    out = []
+    for k in sorted(group, key=lambda k: frags[k].area):
+        if k == fixed:
+            continue
+        trees = {j: cKDTree(apply(T, frags[j].points)) for j, T in group.items() if j not in out}
+        here = _contact(frags, group, k, group[k], trees, contact_distance)
+        centre = frags[k].points.mean(0)[None]
+        others = {j: T for j, T in group.items() if j != k and j not in out}
+        # How good the fit is along the touching edge (colours, slant, ...),
+        # judged by the best pairwise match that puts the piece in that spot.
+        quality_here, elsewhere = 0.0, 0.0
+        for e in edges:
+            if e.b != k or e.a not in others:
+                continue
+            pose = others[e.a] @ e.transform
+            quality = e.score / max(e.contact, 1.0)
+            if np.linalg.norm(apply(pose, centre) - apply(group[k], centre)) < 15:
+                quality_here = max(quality_here, quality)  # same spot
+                continue
+            limit = max_overlap_ratio * frags[k].area
+            if any(overlap_area(frags[j], T, frags[k], pose) > limit for j, T in others.items()):
+                continue
+            elsewhere = max(elsewhere, quality * _contact(frags, group, k, pose, trees, contact_distance))
+        if here < min_contact or here * quality_here < min_lead * elsewhere:
+            out.append(k)
+    return out
