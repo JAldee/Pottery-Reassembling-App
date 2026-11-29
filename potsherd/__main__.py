@@ -21,11 +21,13 @@ def main(argv=None) -> int:
     d.add_argument("--pieces", type=int, default=8)
     d.add_argument("--seed", type=int, default=1)
     d.add_argument("--out", default="output/demo")
+    d.add_argument("--scale", type=float, default=1.0, help="pot size (1.0 = 520x640 px)")
 
     g = sub.add_parser("generate", help="make a synthetic broken pot")
     g.add_argument("--pieces", type=int, default=8)
     g.add_argument("--seed", type=int, default=1)
     g.add_argument("--out", default="data/broken_pot")
+    g.add_argument("--scale", type=float, default=1.0, help="pot size (1.0 = 520x640 px)")
 
     s = sub.add_parser("solve", help="reassemble fragments from a folder or image")
     s.add_argument("fragments", help="folder of fragment images, or one photo with several sherds")
@@ -35,11 +37,11 @@ def main(argv=None) -> int:
 
     a = p.parse_args(argv)
     if a.cmd == "generate":
-        frag_dir = make_broken_pot(a.out, a.pieces, a.seed)
+        frag_dir = make_broken_pot(a.out, a.pieces, a.seed, a.scale)
         print(f"Saved fragments to {frag_dir}/")
     elif a.cmd == "demo":
         data = Path(a.out) / "input"
-        frag_dir = make_broken_pot(data, a.pieces, a.seed)
+        frag_dir = make_broken_pot(data, a.pieces, a.seed, a.scale)
         reassemble(frag_dir, a.out, data / "original.png", data / "ground_truth.json")
     else:
         reassemble(a.fragments, a.out, a.original, a.truth)

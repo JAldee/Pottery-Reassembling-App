@@ -27,7 +27,13 @@ back together, and saves pictures in `output/demo/`:
 | `reassembled.png` | the pieces put back together |
 | `report.json` | which pieces were joined, and how well they fit |
 
-Options: `--pieces 12` for more pieces, `--seed 5` for a different pot.
+Options: `--pieces 12` for more pieces, `--seed 5` for a different pot,
+`--scale 1.5` for a bigger, more detailed pot.
+
+### Ready-made 30-piece test set
+
+`datasets/pot_30_pieces/` holds a pot broken into 30 pieces. See
+[its README](datasets/pot_30_pieces/README.md) for the one command to run.
 
 ### Your own fragments
 
@@ -69,6 +75,10 @@ On 20 generated pots (6, 8, 12 and 16 pieces, 5 pots each):
   within about 2 pixels. Each pot takes 2 to 8 seconds.
 * 16 pieces: 76 of 80 pieces placed correctly. The misses were very small
   chips, whose short edges carry little information.
+* 30 pieces (pot at `--scale 1.5`): 27 of 30 and 23 of 30 on two pots,
+  about 40 seconds each. At the default size, 30 pieces are small and
+  results drop to around 20 of 30. A wrong early join can carry other
+  pieces with it; smarter assembly that can undo joins is the next step.
 
 Run the tests with `pip install pytest && python -m pytest`.
 

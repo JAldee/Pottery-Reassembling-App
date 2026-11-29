@@ -15,20 +15,23 @@ from scipy.ndimage import gaussian_filter
 from ..core import invert
 
 
-def make_pot(rng: np.random.Generator, width: int = 520, height: int = 640) -> np.ndarray:
-    """Draw a decorated vase (front view). Returns an RGBA uint8 image."""
-    H, W = height, width
-    y0, y1 = 40, H - 40
+def make_pot(rng: np.random.Generator, scale: float = 1.0) -> np.ndarray:
+    """Draw a decorated vase (front view). Returns an RGBA uint8 image.
+
+    ``scale`` makes the picture bigger (1.0 is 520 x 640 pixels).
+    """
+    H, W = int(round(640 * scale)), int(round(520 * scale))
+    y0, y1 = 40 * scale, H - 40 * scale
     cx = W / 2
     ys, xs = np.mgrid[0:H, 0:W].astype(np.float64)
     t = (ys - y0) / (y1 - y0)
 
     # Profile: radius of the pot at each height (rim, neck, belly, foot).
     j = rng.uniform(-1, 1, 4)
-    r = (95 + 8 * j[0]
-         + (115 + 10 * j[1]) * np.exp(-((t - (0.60 + 0.04 * j[2])) / 0.26) ** 2)
-         - 38 * np.exp(-((t - 0.16) / 0.08) ** 2)
-         + 18 * np.exp(-(t / 0.035) ** 2))
+    r = scale * (95 + 8 * j[0]
+                 + (115 + 10 * j[1]) * np.exp(-((t - (0.60 + 0.04 * j[2])) / 0.26) ** 2)
+                 - 38 * np.exp(-((t - 0.16) / 0.08) ** 2)
+                 + 18 * np.exp(-(t / 0.035) ** 2))
     dx = xs - cx
     inside = (t >= 0) & (t <= 1) & (np.abs(dx) <= r)
 
@@ -64,7 +67,7 @@ def make_pot(rng: np.random.Generator, width: int = 520, height: int = 640) -> n
     img[band(0.90, 0.92)] = dark
 
     # Low-frequency mottling plus fine grain, like fired clay.
-    mott = gaussian_filter(rng.normal(size=(H, W)), 18)
+    mott = gaussian_filter(rng.normal(size=(H, W)), 18 * scale)
     mott = mott / (mott.std() + 1e-9) * 7
     img = img * shade[..., None] + mott[..., None] + rng.normal(0, 4, (H, W, 3))
     img = np.clip(img, 0, 255)
@@ -99,8 +102,8 @@ def break_image(rgba: np.ndarray, n_pieces: int, rng: np.random.Generator,
         f = gaussian_filter(rng.normal(size=(H, W)), sigma)
         return f / (f.std() + 1e-9) * amp
 
-    nx = noise(22, jaggedness) + noise(4, jaggedness * 0.25)
-    ny = noise(22, jaggedness) + noise(4, jaggedness * 0.25)
+    nx = noise(22 * jaggedness / 14.0, jaggedness) + noise(4, jaggedness * 0.25)
+    ny = noise(22 * jaggedness / 14.0, jaggedness) + noise(4, jaggedness * 0.25)
     ys, xs = np.mgrid[0:H, 0:W].astype(np.float32)
     X, Y = xs + nx, ys + ny
     d = np.stack([(X - sx) ** 2 + (Y - sy) ** 2 for sx, sy in seeds])
@@ -157,7 +160,8 @@ def scatter_piece(rgba: np.ndarray, piece: np.ndarray, rng: np.random.Generator)
     return out, truth
 
 
-def make_broken_pot(out_dir: str | Path, n_pieces: int = 8, seed: int = 0) -> Path:
+def make_broken_pot(out_dir: str | Path, n_pieces: int = 8, seed: int = 0,
+                    scale: float = 1.0) -> Path:
     """Create ``original.png``, ``fragments/*.png`` and ``ground_truth.json``."""
     rng = np.random.default_rng(seed)
     out_dir = Path(out_dir)
@@ -166,9 +170,10 @@ def make_broken_pot(out_dir: str | Path, n_pieces: int = 8, seed: int = 0) -> Pa
     for old in frag_dir.glob("*.png"):
         old.unlink()
 
-    pot = make_pot(rng)
+    pot = make_pot(rng, scale)
     cv2.imwrite(str(out_dir / "original.png"), cv2.cvtColor(pot, cv2.COLOR_RGBA2BGRA))
-    pieces = break_image(pot, n_pieces, rng)
+    pieces = break_image(pot, n_pieces, rng, jaggedness=14.0 * scale,
+                         min_area=int(1500 * scale ** 2))
     order = rng.permutation(len(pieces))  # shuffle so order gives no hints
     truth = {}
     for idx, k in enumerate(order):
