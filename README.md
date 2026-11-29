@@ -11,6 +11,8 @@ core code.
 
 ## Try it
 
+**On Windows, new to Python?** Follow the [step-by-step guide](docs/how-to-run-on-windows.md).
+
 You need Python 3.10 or newer.
 
 ```bash
