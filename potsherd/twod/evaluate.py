@@ -49,6 +49,8 @@ def score_assembly(frags: list[Fragment2D], asm: Assembly, truth: dict[str, np.n
     return {
         "fragments": len(frags),
         "correctly_joined": len(correct),
+        # Joined to something, but in the wrong spot.
+        "misplaced": sum(len(g) for g in asm.groups if len(g) > 1) - len(correct),
         "groups": len(asm.groups),
         "largest_group": len(biggest),
         "mean_error_px": float(np.mean([errors[frags[k].name] for k in correct])) if correct else None,
