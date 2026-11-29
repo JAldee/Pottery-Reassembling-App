@@ -4,19 +4,30 @@ Start from the biggest fragment. Then, again and again, add the fragment
 whose best match fits most firmly against everything already placed,
 as long as it does not overlap any placed piece. Fragments that cannot
 be joined start a new group (for example when pieces are missing).
+
+Two clean-up steps fix the mistakes this step-by-step approach makes:
+
+* **Settle** (``settle``): small fitting errors add up along a chain of
+  pieces. Every few additions, each piece is nudged to fit *all* of its
+  neighbours at once, not just the one it was joined to, which spreads the
+  error out instead of letting it pile up.
+* **Undo and redo** (``repair``): at the end, each piece is lifted out and
+  every place it could go is tried again. If another spot fits the rest of
+  the pot clearly better, the piece moves there.
 """
 from __future__ import annotations
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-from ..core import Assembly, PairMatch, apply
+from ..core import Assembly, PairMatch, apply, kabsch
 from .fragment import Fragment2D
 from .matching import overlap_area
 
 
 def assemble(frags: list[Fragment2D], matches: list[PairMatch], contact_distance: float = 2.5,
-             max_overlap_ratio: float = 0.015, candidates_per_step: int = 15) -> Assembly:
+             max_overlap_ratio: float = 0.015, candidates_per_step: int = 15,
+             settle_every: int = 4, repair_rounds: int = 2) -> Assembly:
     edges = matches + [m.reversed() for m in matches]
     unplaced = set(range(len(frags)))
     result = Assembly()
@@ -50,6 +61,14 @@ def assemble(frags: list[Fragment2D], matches: list[PairMatch], contact_distance
             group[best.b] = best_pose
             unplaced.discard(best.b)
             result.joins.append(best)
+            if settle_every and len(group) % settle_every == 0:
+                settle(frags, group, fixed=start, sweeps=3)
+        if len(group) > 2:
+            settle(frags, group, fixed=start)
+            for _ in range(repair_rounds):
+                if not repair(frags, group, edges, contact_distance, max_overlap_ratio):
+                    break
+                settle(frags, group, fixed=start)
         result.groups.append(group)
     result.groups.sort(key=len, reverse=True)
     return result
@@ -77,3 +96,65 @@ def stand_upright(frags: list[Fragment2D], asm: Assembly,
             S = R @ np.array([[1, 0, -c[0]], [0, 1, -c[1]], [0, 0, 1]])
         groups.append({k: S @ T for k, T in g.items()})
     return Assembly(groups=groups, joins=asm.joins)
+
+
+def _contact(frags, group, k, pose, trees, contact_distance) -> float:
+    """Length of edge that piece ``k`` at ``pose`` shares with the other placed pieces."""
+    pts = apply(pose, frags[k].points)
+    touching = np.zeros(len(pts), bool)
+    for j, tree in trees.items():
+        if j != k:
+            d, _ = tree.query(pts, distance_upper_bound=contact_distance)
+            touching |= d < contact_distance
+    return float(touching.sum() * frags[k].spacing)
+
+
+def settle(frags: list[Fragment2D], group: dict[int, np.ndarray], fixed: int,
+           sweeps: int = 8, reach: float = 4.0) -> None:
+    """Nudge every piece to fit all of its neighbours at once (in place)."""
+    keys = [k for k in group if k != fixed]
+    for _ in range(sweeps):
+        world = {k: apply(T, frags[k].points) for k, T in group.items()}
+        trees = {k: cKDTree(p) for k, p in world.items()}
+        for k in keys:
+            src, dst = [], []
+            pts = apply(group[k], frags[k].points)
+            for j, tree in trees.items():
+                if j == k:
+                    continue
+                d, idx = tree.query(pts, distance_upper_bound=reach)
+                sel = np.isfinite(d)
+                src.append(frags[k].points[sel])
+                dst.append(world[j][idx[sel]])
+            src, dst = np.vstack(src), np.vstack(dst)
+            if len(src) >= 10:
+                group[k] = kabsch(src, dst)
+                world[k] = apply(group[k], frags[k].points)
+                trees[k] = cKDTree(world[k])
+
+
+def repair(frags: list[Fragment2D], group: dict[int, np.ndarray], edges: list[PairMatch],
+           contact_distance: float = 2.5, max_overlap_ratio: float = 0.015,
+           min_gain: float = 1.3) -> int:
+    """Lift each piece out and put it back where it fits best. Returns moves made."""
+    moves = 0
+    for k in sorted(group, key=lambda k: frags[k].area):
+        trees = {j: cKDTree(apply(T, frags[j].points)) for j, T in group.items()}
+        current = _contact(frags, group, k, group[k], trees, contact_distance)
+        others = {j: T for j, T in group.items() if j != k}
+        best, best_pose = current, None
+        for e in edges:
+            if e.b != k or e.a not in others:
+                continue
+            pose = others[e.a] @ e.transform
+            c = _contact(frags, group, k, pose, trees, contact_distance)
+            if c <= best * min_gain:
+                continue
+            limit = max_overlap_ratio * frags[k].area
+            if any(overlap_area(frags[j], T, frags[k], pose) > limit for j, T in others.items()):
+                continue
+            best, best_pose = c, pose
+        if best_pose is not None:
+            group[k] = best_pose
+            moves += 1
+    return moves

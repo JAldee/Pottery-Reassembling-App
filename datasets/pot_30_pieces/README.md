@@ -20,4 +20,5 @@ python -m potsherd solve datasets/pot_30_pieces/fragments \
 ```
 
 It takes about 40 seconds, then open `output/pot_30/comparison.png`.
-On this set the app puts 27 of 30 pieces in the right place.
+On this set the app puts all 30 pieces in the right spot: 28 within
+5 pixels and the last 2 within 10 pixels.

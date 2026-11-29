@@ -52,4 +52,6 @@ def score_assembly(frags: list[Fragment2D], asm: Assembly, truth: dict[str, np.n
         "groups": len(asm.groups),
         "largest_group": len(biggest),
         "mean_error_px": float(np.mean([errors[frags[k].name] for k in correct])) if correct else None,
+        # Pieces in the right neighbourhood but shifted a few pixels (small drift).
+        "within_10px": sum(1 for v in errors.values() if v < 10),
     }

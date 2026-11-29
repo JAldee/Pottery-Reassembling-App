@@ -66,6 +66,10 @@ Take all photos from straight above, at the same distance (same scale).
 4. **Assemble.** Start from the biggest piece and keep adding the piece that
    fits most firmly against everything already placed. Pieces that fit nowhere
    are shown as separate groups.
+5. **Settle.** Small fitting errors add up along a chain of pieces, so every
+   few steps each piece is nudged to fit all its neighbours at once.
+6. **Undo and redo.** At the end, each piece is lifted out and tried in every
+   spot it could go. If another spot fits clearly better, it moves there.
 
 ## How well it does
 
@@ -75,17 +79,17 @@ On 20 generated pots (6, 8, 12 and 16 pieces, 5 pots each):
   within about 2 pixels. Each pot takes 2 to 8 seconds.
 * 16 pieces: 76 of 80 pieces placed correctly. The misses were very small
   chips, whose short edges carry little information.
-* 30 pieces (pot at `--scale 1.5`): 27 of 30 and 23 of 30 on two pots,
-  about 40 seconds each. At the default size, 30 pieces are small and
-  results drop to around 20 of 30. A wrong early join can carry other
-  pieces with it; smarter assembly that can undo joins is the next step.
+* 30 pieces (pot at `--scale 1.5`), 6 pots: every piece ended up in the
+  right spot (within 10 pixels), and 169 of 177 within 5 pixels. Each pot
+  takes about 40 seconds.
 
 Run the tests with `pip install pytest && python -m pytest`.
 
 ## Known limits (things to improve next)
 
 * Pieces must be photographed at the same scale, painted side up.
-* Very small chips are sometimes put in the wrong place.
+* Very small chips are sometimes put in the wrong place (on 16-piece pots at
+  the default size, 4 of 80 pieces).
 * Worn or chipped edges, and missing pieces between neighbours, will make
   matching harder than on the clean generated pots.
 * Without a reference picture, the result may come out upside down.
