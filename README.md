@@ -98,6 +98,8 @@ puts them back together, and saves in `output/demo3d/`:
 | `reassembled.pcd` | the reassembled pot as one point cloud: open it in CloudCompare or MeshLab to turn it around |
 | `report.json` | which sherds were joined, how well they fit, each sherd's pose, and per-sherd checks (radius, wall thickness, axis fit) |
 
+![A 3D pot, reassembled from 10 scanned sherds](docs/3d-demo.png)
+
 Options: `--pieces 16`, `--seed 5`, `--missing 2` (lose 2 sherds),
 `--plain` (undecorated), `--thickness 8`, `--spacing 1.0`, `--slant 4`.
 `python -m potsherd generate3d --out my_test_pot` only makes the `.pcd`
@@ -216,7 +218,21 @@ shown on their own next to the pot and listed under `fits_nowhere` in
 
 ### 3D
 
-BENCH3D
+First version. On 18 generated pots (6 pots each of 10 and 16 decorated
+sherds, and 6 plain pots broken into 12 with 2 lost), a sherd counts as
+right if it ends up within 3 mm of its true place:
+
+| pots | right | wrong place | set aside |
+| --- | --- | --- | --- |
+| 10 sherds, decorated (60 sherds) | 57 | 3 | 0 |
+| 16 sherds, decorated (96 sherds) | 72 | 19 | 5 |
+| 12 sherds, plain, 2 lost (60 sherds left) | 40 | 17 | 3 |
+
+Right sherds sit on average 1 to 2 mm from their true place. Each pot
+takes 25 to 45 seconds. Four of the six 10-sherd pots and two of the
+16-sherd pots came out completely right. Most errors come from one wrong
+early join that carries a whole cluster of correctly joined sherds with it
+into the wrong spot.
 
 ## Known limits (things to improve next)
 
